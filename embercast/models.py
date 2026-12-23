@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import SplineTransformer, StandardScaler
@@ -13,6 +14,7 @@ from embercast.baseline import fit_climatology
 def logistic():
     """Splines let each input bend; the model is still a sum of simple curves."""
     return make_pipeline(
+        SimpleImputer(strategy="median"),  # 90-day sums are missing in early 2021
         StandardScaler(),
         SplineTransformer(n_knots=5, degree=3, knots="quantile", extrapolation="constant"),
         StandardScaler(),

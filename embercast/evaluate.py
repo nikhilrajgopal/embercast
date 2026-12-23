@@ -57,3 +57,22 @@ def reliability(y, p, bins=10):
         (float(p.ravel()[i].mean()), float(y.ravel()[i].mean()), len(i))
         for i in np.array_split(order, bins)
     ]
+
+
+def precision_recall_at(y, p, share=0.10) -> tuple[float, float]:
+    """Flag the riskiest `share` of cell-days: (share of flags that burned, share of fires flagged)."""
+    order = np.argsort(-p.ravel(), kind="stable")[: int(p.size * share)]
+    hits = y.ravel()[order].sum()
+    return float(hits / len(order)), float(hits / y.sum())
+
+
+def ranking(y, p) -> dict:
+    """Threshold-free ranking scores. A useless model gets ROC 0.5 and PR-AUC equal to the base rate."""
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    y, p = y.ravel(), p.ravel()
+    return {
+        "roc_auc": float(roc_auc_score(y, p)),
+        "pr_auc": float(average_precision_score(y, p)),
+        "base_rate": float(y.mean()),
+    }
