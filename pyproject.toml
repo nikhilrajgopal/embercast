@@ -1,0 +1,25 @@
+[project]
+name = "embercast"
+version = "0.1.0"
+description = "Daily wildfire ignition risk for California"
+requires-python = ">=3.11"
+dependencies = [
+    "hypothesis>=6.177.3",
+    "matplotlib>=3.11.2",
+    "netCDF4",
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "requests",
+    "scikit-learn>=1.9.1",
+    "shapely",
+    "torch>=2.16.0",
+    "xarray",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
