@@ -103,3 +103,28 @@ Takeaway before 2025: the best overall model (boosting) gets most of its skill
 from a sharper model of place and season, and live weather adds little on top.
 Weather helps the simpler logistic model clearly. Two-day-old weather is the
 bottleneck in both.
+
+## 2025 test, scored once (`results/test_2025.json`)
+
+Fit on 2021-2024, after commit f73ff36 froze every choice.
+
+| Claim | Boosting (primary) | Logistic |
+|---|---|---|
+| 1. Weather helps, live lag, all fires | Brier −0.001 [−0.007, 0.005] **fails**; log +0.010 [0.004, 0.018] holds | Brier +0.010 [0.005, 0.016] holds |
+| 2. Survives the delay | Same-day Brier +0.010 [0.002, 0.019] vs live −0.001: **fails** | Same-day +0.018 vs live +0.010: survives, smaller |
+| 3. Larger relative gain for 10+ acre fires | 0.028 vs 0.010: **holds** | 0.026 vs 0.018: holds |
+| 4. Wrong-year weather erases the gain | Brier −0.007: **holds** | Brier +0.005 [0.0005, 0.009]: **fails**, about half the gain remains |
+
+What this means:
+- With the primary model, live weather does not improve Brier. Same-day
+  weather does, so the two-day delay is what removes the gain. This repeats 2024.
+- Logistic's weather gain is partly not weather. Wrong-year weather from the same
+  calendar day recovers about half of it, so those inputs are partly acting as a
+  finer season and place signal. On 2025, logistic with place alone scores below
+  climatology (−0.011).
+- Weather matters more for large fires (Claim 3). The riskiest 10% of cell-days
+  held 62% of 2025's 10+ acre fires with boosting, against 49% for climatology.
+  For all fires the figures are 61% vs 59%.
+- Without recent fires, neither model's total Brier skill over climatology is
+  clearly above zero on 2025 (boosting +0.002 [−0.008, 0.012]). With recent
+  fires, boosting scores +0.036 [0.026, 0.047], with the reporting caveat from 2024.
