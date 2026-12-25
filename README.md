@@ -3,7 +3,8 @@
 Daily wildfire ignition risk for California: enter a place, see today's risk,
 why the model thinks so, and how reliable it has been in past seasons.
 
-**Status:** Stage 1. There is no trained model yet.
+**Status:** Stage 3. Models are trained and scored on 2025 (`docs/VALIDATION_2024.md`).
+Calibration works on development data (`docs/STAGE3_DEV.md`); its 2026 test is still to run.
 
 > Embercast is a student project, not a safety tool. For evacuation orders and
 > warnings, follow local officials, [CAL FIRE](https://www.fire.ca.gov) and the
@@ -11,8 +12,8 @@ why the model thinks so, and how reliable it has been in past seasons.
 
 ## Roadmap
 
-- [ ] 1. Data, labels and a climatology baseline
-- [ ] 2. Weather features, logistic regression, random forest, gradient boosting
+- [x] 1. Data, labels and a climatology baseline
+- [x] 2. Weather features, logistic regression, random forest, gradient boosting
 - [ ] 3. Calibration, reliability by season, explanations
 - [ ] 4. Web map with a daily update from forecast weather (**first usable release**)
 - [ ] 5. Next-day fire spread from satellite maps (U-Net and others)

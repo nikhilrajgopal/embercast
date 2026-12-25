@@ -74,3 +74,18 @@ under-predicted by about 2.3 times) and before fitting any calibrator.
 
 Reliability is reported by season: fire season (Jun-Oct) and the rest.
 Isotonic calibration and per-season calibrators are exploratory.
+
+## Exploratory: neural networks
+
+Added on 2026-12-24, after Stage 2 and before training any network. These were
+not in the Stage 2 comparison, so nothing here changes which model is primary.
+
+- Two networks with the same code, inputs (place + weather, live lag) and
+  training. `net_cell` uses 1x1 filters and sees one cell at a time. `net_map`
+  uses 3x3 filters (a CNN) and also sees the cells around it. The difference
+  between them measures what the map pattern adds.
+- The number of epochs is chosen by fitting 2021-2022 and checking 2023. The
+  network is then refitted on 2021-2023 for that many epochs. Three seeds are
+  averaged. No other setting is tuned.
+- Scored on 2024 and 2025, both development years by now. Compared with boosting
+  and with each other by paired Brier and log-loss gains.
