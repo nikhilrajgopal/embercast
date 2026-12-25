@@ -47,17 +47,16 @@ class World:
 
 
 def load_world(last_year: int = 2026, newer=None) -> World:
-    """`newer` is a folder whose weather files replace the ones in data/."""
+    """`newer` is a folder whose files replace the ones in data/."""
     cells = pd.read_parquet(DATA / "cells.parquet")
     years = range(FIRST_YEAR, last_year + 1)
 
-    def weather_path(year):
-        name = f"weather_{year}.nc"
+    def path(name):
         return newer / name if newer and (newer / name).exists() else DATA / name
 
-    weather = xr.concat([xr.load_dataset(weather_path(y)) for y in years], "day")
+    weather = xr.concat([xr.load_dataset(path(f"weather_{y}.nc")) for y in years], "day")
     # Files are split by UTC year, so late December 31 fires sit in the next file.
-    paths = [DATA / f"fires_{y}.parquet" for y in [*years, last_year + 1]]
+    paths = [path(f"fires_{y}.parquet") for y in [*years, last_year + 1]]
     fires = pd.concat([pd.read_parquet(p) for p in paths if p.exists()], ignore_index=True)
     days = pd.DatetimeIndex(weather.day.values)
     arrays = {name: weather[name].values for name in WEATHER}

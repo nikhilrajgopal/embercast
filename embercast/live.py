@@ -3,8 +3,10 @@
     uv run python -m embercast.live
     uv run python -m http.server 8000 --bind 127.0.0.1 --directory web
 
-Same setup as the 2026 test in docs/STAGE3_TEST_2026.md: boosting on place +
-weather, fitted on 2021-2024, calibrated on 2025, weather two days old.
+Boosting on place, two-day-old weather and recent fires, fitted on 2021-2024 and
+calibrated on 2025. Each square then follows its last 60 days of reports. Chosen in
+docs/STAGE4_REPORTING.md. Every forecast is kept in data/live/forecasts, to be
+scored later against what happened.
 """
 
 import json
@@ -20,18 +22,20 @@ import xarray as xr
 from embercast import models
 from embercast.calibration import calibrate, fit_platt
 from embercast.config import DATA
-from embercast.download import fetch_all_weather
-from embercast.features import LIVE_LAG, PLACE_TIME, WEATHER_INPUTS, build_inputs, load_world, table, target
+from embercast.download import fetch_all_weather, fetch_fires
+from embercast.features import ACTIVITY, LIVE_LAG, PLACE_TIME, WEATHER_INPUTS, build_inputs, load_world, table, target
+from embercast.level import follow_level
 
-NAMES = PLACE_TIME + WEATHER_INPUTS
+NAMES = PLACE_TIME + WEATHER_INPUTS + ACTIVITY
+WINDOW, K = 60, 3  # chosen on 2024
 FIT_YEARS, CALIBRATION_YEAR = (2021, 2022, 2023, 2024), 2025
 LIVE = DATA / "live"  # apart from data/, so the files behind the frozen test never change
-MODEL = LIVE / "model.joblib"
+MODEL = LIVE / "model_recent_fires.joblib"
 ROOT = DATA.parent
 
 
 def fit_model() -> dict:
-    """The frozen Stage 3 model. Fitted once, then kept."""
+    """Fitted once, then kept."""
     if MODEL.exists():
         return joblib.load(MODEL)
     world = load_world(CALIBRATION_YEAR)
@@ -48,8 +52,10 @@ def fit_model() -> dict:
     return fitted
 
 
-def refresh_weather(today: date) -> None:
-    """Fetch every year since the calibration year, unless its live file is already complete."""
+def refresh(today: date) -> None:
+    """Fetch this year's fires, and weather for every year since the calibration year, unless its live file is already complete."""
+    for year in {today.year, (today - timedelta(days=90)).year}:  # recent records still change
+        fetch_fires(date(year, 1, 1), date(year + 1, 1, 1)).to_parquet(LIVE / f"fires_{year}.parquet")
     for year in range(CALIBRATION_YEAR + 1, today.year + 1):
         path = LIVE / f"weather_{year}.nc"
         if path.exists():
@@ -70,16 +76,19 @@ def extend(world, extra: int):
 
 
 def forecast_inputs(world, fit_years=FIT_YEARS) -> dict[str, np.ndarray]:
-    """Inputs for the day LIVE_LAG days after the last observed weather: {name: (row, col)}."""
+    """Inputs for the days up to LIVE_LAG after the last observed weather: {name: (day, row, col)}.
+
+    The last day is the forecast. The ones before it show what was expected lately.
+    """
     longer = extend(world, LIVE_LAG)
     x = build_inputs(longer, (longer.count > 0).astype("float32"), LIVE_LAG, fit_years)
-    return {name: np.asarray(a[-1]) for name, a in x.items()}
+    return {name: np.asarray(a[-(WINDOW + LIVE_LAG):]) for name, a in x.items()}
 
 
 def reports_dropped(world) -> np.ndarray:
     """Busy squares whose January-November 2026 fire days were under half their 2021-2024 average.
 
-    The model still expects the old level there, so its number is probably too high.
+    The forecast follows recent reports, but may still be too high there.
     """
     fire = (world.count > 0) & np.asarray(world.days.month <= 11)[:, None, None]
     before = fire[np.isin(world.days.year, FIT_YEARS)].sum(axis=0) / len(FIT_YEARS)
@@ -90,30 +99,35 @@ def reports_dropped(world) -> np.ndarray:
 def main() -> None:
     LIVE.mkdir(parents=True, exist_ok=True)
     now = datetime.now(ZoneInfo("America/Los_Angeles"))
-    refresh_weather(now.date())
+    refresh(now.date())
     world = load_world(now.year, newer=LIVE)
     fitted = fit_model()
     x = forecast_inputs(world)
     here = world.usable
-    raw = fitted["model"].predict_proba(np.column_stack([x[n][here] for n in NAMES]))[:, 1]
-    p = calibrate(raw, fitted["a"], fitted["b"])
+    raw = fitted["model"].predict_proba(np.column_stack([x[n][:, here].ravel() for n in NAMES]))[:, 1]
+    expected = calibrate(raw, fitted["a"], fitted["b"]).reshape(-1, here.sum())
+    reported = (extend(world, LIVE_LAG).count[-len(expected):, here] > 0).astype("float32")
+    p = follow_level(expected, reported, LIVE_LAG, WINDOW, K)[-1]
     observed = world.days[-1]
     day = observed + pd.Timedelta(days=LIVE_LAG)
     cells = world.cells[here.ravel()]
-    column = lambda name: x[name][here]
+    column = lambda name: x[name][-1][here]
     rows = zip(
         cells.lat, cells.lon, p, fitted["usual"][day.month], (column("max_temp") - 273.15) * 9 / 5 + 32,
         column("min_humidity"), column("days_since_rain"), column("energy_release_unusual"),
     )
     keys = ("lat", "lon", "p", "usual", "max_temp_f", "min_humidity", "days_since_rain", "dryness_vs_normal")
-    past = json.loads((ROOT / "results" / "calibration_test_2026.json").read_text())["all_fires"]["boosting"]["year"]
+    past = json.loads((ROOT / "results" / "reporting.json").read_text())["2026"]["recent_fires+level"]
     out = {
         "forecast_day": str(day.date()), "weather_day": str(observed.date()), "made_at": now.isoformat(timespec="minutes"),
         "cell_size": 0.25,
-        "track_record": {"actual_over_forecast": past["actual_over_forecast_calibrated"], "bins": past["reliability_calibrated"]},
+        "track_record": {"actual_over_forecast": past["actual_over_forecast"], "bins": past["reliability"]},
         "cells": [{k: round(float(v), 5) for k, v in zip(keys, row)} | {"reports_dropped": bool(low)} for row, low in zip(rows, reports_dropped(world))],
     }
-    (ROOT / "web" / "forecast.json").write_text(json.dumps(out, allow_nan=False))
+    text = json.dumps(out, allow_nan=False)
+    (ROOT / "web" / "forecast.json").write_text(text)
+    (LIVE / "forecasts").mkdir(exist_ok=True)
+    (LIVE / "forecasts" / f"{day.date()}_made_{now:%Y%m%dT%H%M%S}.json").write_text(text)
     print(f"Forecast for {day.date()} from weather through {observed.date()}: {len(p)} squares, a={fitted['a']:.3f} b={fitted['b']:.3f}")
     print(f"chance of a reported fire: median {np.median(p):.2%}, highest {p.max():.2%}; expected squares with a fire {p.sum():.1f} (usual for the month {fitted['usual'][day.month].sum():.1f})")
 

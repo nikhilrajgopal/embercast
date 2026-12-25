@@ -43,7 +43,7 @@
   <section id="answer" aria-live="polite" hidden>
     <div id="chance"></div>
     <p id="meaning"></p>
-    <p class="notice" id="dropped" hidden>Fire reports in this square fell by more than half in 2026. The model still expects the earlier level, so this number is probably too high.</p>
+    <p class="notice" id="dropped" hidden>Fire reports in this square fell by more than half in 2026. The forecast follows recent reports, but it may still be too high here.</p>
     <table><tbody id="conditions"></tbody></table>
     <p class="soft" id="conditions-note" style="margin-top:8px"></p>
   </section>
@@ -51,7 +51,7 @@
   <table><thead><tr><th>Near</th><th>Chance</th></tr></thead><tbody id="top"></tbody></table>
   <h2>How reliable is this?</h2>
   <p id="record"></p>
-  <p class="soft">The forecast counts any reported wildfire, and most are small. It says nothing about how big a fire would get. It uses weather from two days earlier, so it can miss a sudden change.</p>
+  <p class="soft">The forecast counts any reported wildfire, and most are small. It says nothing about how big a fire would get. It uses weather and fire reports from two days earlier, so it can miss a sudden change.</p>
 </main>
 <div id="map" role="application" aria-label="Map of California with a forecast for each square"></div>
 <script>
@@ -99,9 +99,9 @@ fetch("forecast.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Err
   const legend = L.control({position: "bottomleft"});
   legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.append("Chance of a reported fire"); for (const s of STEPS) { const r = document.createElement("div"), i = document.createElement("i"); i.style.background = s[1]; r.append(i, s[2]); d.append(r); } return d; };
   legend.addTo(map);
-  $("top").append(...[...f.cells].sort((a, b) => b.p - a.p).slice(0, 8).map(c => row(near(c) + (c.reports_dropped ? " (probably too high)" : ""), percent(c.p))));
+  $("top").append(...[...f.cells].sort((a, b) => b.p - a.p).slice(0, 8).map(c => row(near(c), percent(c.p))));
   const t = f.track_record, top = t.bins[t.bins.length - 1];
-  $("record").textContent = `In a test on January to November 2026, the forecasts ran too high: fires were reported ${Math.round(100 * t.actual_over_forecast)}% as often as predicted. In the riskiest tenth of forecasts, the average was ${percent(top[0])} and fires were reported ${percent(top[1])} of the time. Some 2026 reports may still be missing.`;
+  $("record").textContent = `On January to November 2026, fires were reported ${Math.round(100 * t.actual_over_forecast)}% as often as predicted. In the riskiest tenth of forecasts, the average was ${percent(top[0])} and fires were reported ${percent(top[1])} of the time. We also used 2026 to choose this method, and late reports make past results look better, so expect live forecasts to do worse.`;
 }).catch(e => { console.error(e); $("when").textContent = "The forecast could not be loaded. Run: uv run python -m embercast.live"; });
 </script>
 </body>

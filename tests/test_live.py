@@ -20,7 +20,7 @@ def largest_gap(day=900):
         count=world.count[:end], large=world.large[:end],
     )
     now = live.forecast_inputs(then, TRAIN)
-    return max(np.abs(np.nan_to_num(now[n], nan=1e9) - np.nan_to_num(full[n][day], nan=1e9)).max() for n in live.NAMES)
+    return max(np.abs(np.nan_to_num(now[n], nan=1e9) - np.nan_to_num(full[n][day - len(now[n]) + 1 : day + 1], nan=1e9)).max() for n in live.NAMES)
 
 
 def test_live_inputs_match_the_tested_pipeline():
