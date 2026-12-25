@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embercast: chance of a reported wildfire in California</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root { color-scheme: light dark; --surface: #fff; --ink: #191919; --soft: #666; --line: #ddd; --notice: #f6f1ec; --link: #1757ac; }
+  @media (prefers-color-scheme: dark) { :root { --surface: #191919; --ink: #efefef; --soft: #9c9c9c; --line: #3a3a3a; --notice: #2a2420; --link: #84b9f3; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--surface); display: grid; grid-template-columns: minmax(320px, 400px) 1fr; height: 100vh; }
+  main { padding: 20px; overflow-y: auto; }
+  #map { height: 100%; background: var(--surface); }
+  .leaflet-tile-pane { filter: grayscale(1); }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 24px 0 6px; }
+  p { margin: 0 0 10px; }
+  a { color: var(--link); }
+  .soft { color: var(--soft); font-size: 14px; }
+  .notice { background: var(--notice); padding: 12px; border-radius: 6px; margin: 14px 0; font-size: 15px; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  select { font: inherit; width: 100%; padding: 8px; color: var(--ink); background: var(--surface); border: 1px solid var(--soft); border-radius: 6px; }
+  #chance { font-size: 40px; font-weight: 650; line-height: 1.1; margin: 14px 0 2px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+  thead th { color: var(--soft); }
+  td { font-variant-numeric: tabular-nums; text-align: right; }
+  thead th:last-child { text-align: right; }
+  .legend { background: var(--surface); color: var(--ink); padding: 8px 10px; border-radius: 6px; font-size: 13px; line-height: 1.6; }
+  .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 1px solid #0003; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; height: auto; } #map { height: 60vh; order: -1; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chance of a reported wildfire</h1>
+  <p class="soft" id="when">Loading the forecast…</p>
+  <div class="notice">Embercast is a student project, not a safety tool. A low number does not mean a place is safe. For warnings and evacuation orders, follow local officials, <a href="https://www.fire.ca.gov/incidents">CAL FIRE</a> and the <a href="https://www.weather.gov">National Weather Service</a>.</div>
+  <label for="place">Choose a place, or click the map</label>
+  <select id="place"><option value="">Choose a city</option></select>
+  <section id="answer" aria-live="polite" hidden>
+    <div id="chance"></div>
+    <p id="meaning"></p>
+    <p class="notice" id="dropped" hidden>Fire reports in this square fell by more than half in 2026. The model still expects the earlier level, so this number is probably too high.</p>
+    <table><tbody id="conditions"></tbody></table>
+    <p class="soft" id="conditions-note" style="margin-top:8px"></p>
+  </section>
+  <h2>Highest squares</h2>
+  <table><thead><tr><th>Near</th><th>Chance</th></tr></thead><tbody id="top"></tbody></table>
+  <h2>How reliable is this?</h2>
+  <p id="record"></p>
+  <p class="soft">The forecast counts any reported wildfire, and most are small. It says nothing about how big a fire would get. It uses weather from two days earlier, so it can miss a sudden change.</p>
+</main>
+<div id="map" role="application" aria-label="Map of California with a forecast for each square"></div>
+<script>
+const CITIES = {"Anaheim":[33.84,-117.91],"Bakersfield":[35.37,-119.02],"Berkeley":[37.87,-122.27],"Bishop":[37.36,-118.40],"Chico":[39.73,-121.84],"El Centro":[32.79,-115.56],"Eureka":[40.80,-124.16],"Fresno":[36.74,-119.79],"Long Beach":[33.77,-118.19],"Los Angeles":[34.05,-118.24],"Mammoth Lakes":[37.65,-118.97],"Merced":[37.30,-120.48],"Modesto":[37.64,-120.99],"Monterey":[36.60,-121.89],"Napa":[38.30,-122.29],"Oakland":[37.80,-122.27],"Palm Springs":[33.83,-116.55],"Paradise":[39.76,-121.62],"Placerville":[38.73,-120.80],"Redding":[40.59,-122.39],"Riverside":[33.95,-117.40],"Sacramento":[38.58,-121.49],"San Bernardino":[34.11,-117.29],"San Diego":[32.72,-117.16],"San Francisco":[37.77,-122.42],"San Jose":[37.34,-121.89],"San Luis Obispo":[35.28,-120.66],"Santa Barbara":[34.42,-119.70],"Santa Cruz":[36.97,-122.03],"Santa Rosa":[38.44,-122.71],"South Lake Tahoe":[38.94,-119.98],"Stockton":[37.96,-121.29],"Susanville":[40.42,-120.65],"Truckee":[39.33,-120.18],"Ukiah":[39.15,-123.21],"Ventura":[34.27,-119.23],"Visalia":[36.33,-119.29],"Yreka":[41.74,-122.63]};
+const STEPS = [[0.01,"#fdebdc","under 1%"],[0.03,"#fbcfa9","1 to 3%"],[0.06,"#f5a76b","3 to 6%"],[0.12,"#e07a35","6 to 12%"],[0.25,"#b3521a","12 to 25%"],[Infinity,"#75300d","over 25%"]];
+const $ = id => document.getElementById(id);
+const colour = p => STEPS.find(s => p < s[0])[1];
+const percent = p => p < 0.001 ? "under 0.1%" : (100 * p).toFixed(p < 0.1 ? 1 : 0) + "%";
+const longDate = s => new Date(s + "T12:00").toLocaleDateString("en-US", {weekday:"long", month:"long", day:"numeric", year:"numeric"});
+const row = (name, value) => { const r = document.createElement("tr"), h = document.createElement("th"), d = document.createElement("td"); h.scope = "row"; h.textContent = name; d.textContent = value; r.append(h, d); return r; };
+const nearest = (lat, lon) => Object.entries(CITIES).map(([n, c]) => [n, Math.hypot(c[0] - lat, (c[1] - lon) * Math.cos(lat * Math.PI / 180)) * 69]).sort((a, b) => a[1] - b[1])[0];
+const near = c => { const [n, miles] = nearest(c.lat, c.lon); return miles < 12 ? n : `${Math.round(miles)} miles from ${n}`; };
+
+for (const n of Object.keys(CITIES)) $("place").add(new Option(n, n));
+
+fetch("forecast.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(f => {
+  const today = new Date().toLocaleDateString("en-CA", {timeZone: "America/Los_Angeles"});
+  $("when").textContent = `Forecast for ${longDate(f.forecast_day)}, from weather through ${longDate(f.weather_day)}.`;
+  if (f.forecast_day < today) $("when").textContent += " This forecast is out of date.";
+  const map = L.map("map").fitBounds([[32.5, -124.4], [42, -114.2]]), half = f.cell_size / 2;
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 12, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  let chosen;
+  const show = c => {
+    if (chosen) chosen.square.setStyle({weight: 0.5, color: "#fff"});
+    chosen = c;
+    c.square.setStyle({weight: 3, color: "#191919"}).bringToFront();
+    $("answer").hidden = false;
+    $("chance").textContent = percent(c.p);
+    $("meaning").textContent = `Chance of at least one reported wildfire in this square (about 17 by 14 miles, ${near(c)}). Usual for this month here: ${percent(c.usual)}.`;
+    $("dropped").hidden = !c.reports_dropped;
+    const d = c.dryness_vs_normal, dry = d > 1 ? "drier than normal" : d < -1 ? "wetter than normal" : "about normal";
+    $("conditions").replaceChildren(row("High temperature", Math.round(c.max_temp_f) + "°F"), row("Lowest humidity", Math.round(c.min_humidity) + "%"), row("Days since 0.1 inch of rain", c.days_since_rain >= 120 ? "120 or more" : Math.round(c.days_since_rain)), row("Fuel dryness for the month", dry));
+    $("conditions-note").textContent = `Conditions on ${longDate(f.weather_day)}. The model uses these, but they are not a full explanation of the number.`;
+  };
+  for (const c of f.cells) {
+    c.square = L.rectangle([[c.lat - half, c.lon - half], [c.lat + half, c.lon + half]], {weight: 0.5, color: "#fff", fillColor: colour(c.p), fillOpacity: 0.75}).addTo(map);
+    c.square.bindTooltip(`${percent(c.p)}, ${near(c)}`, {sticky: true}).on("click", () => { $("place").value = ""; show(c); });
+  }
+  $("place").onchange = e => {
+    const at = CITIES[e.target.value];
+    if (!at) return;
+    const c = f.cells.reduce((a, b) => Math.hypot(b.lat - at[0], b.lon - at[1]) < Math.hypot(a.lat - at[0], a.lon - at[1]) ? b : a);
+    show(c); map.setView(at, 8);
+  };
+  const legend = L.control({position: "bottomleft"});
+  legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.append("Chance of a reported fire"); for (const s of STEPS) { const r = document.createElement("div"), i = document.createElement("i"); i.style.background = s[1]; r.append(i, s[2]); d.append(r); } return d; };
+  legend.addTo(map);
+  $("top").append(...[...f.cells].sort((a, b) => b.p - a.p).slice(0, 8).map(c => row(near(c) + (c.reports_dropped ? " (probably too high)" : ""), percent(c.p))));
+  const t = f.track_record, top = t.bins[t.bins.length - 1];
+  $("record").textContent = `In a test on January to November 2026, the forecasts ran too high: fires were reported ${Math.round(100 * t.actual_over_forecast)}% as often as predicted. In the riskiest tenth of forecasts, the average was ${percent(top[0])} and fires were reported ${percent(top[1])} of the time. Some 2026 reports may still be missing.`;
+}).catch(e => { console.error(e); $("when").textContent = "The forecast could not be loaded. Run: uv run python -m embercast.live"; });
+</script>
+</body>
+</html>

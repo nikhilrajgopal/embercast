@@ -20,6 +20,14 @@ Calibration helped for all fires but failed for 10+ acre fires in its 2026 test
 - [ ] 5. Next-day fire spread from satellite maps (U-Net and others)
 - [ ] 6. Crew placement in a simulator: hand-written rules, then RL
 
+## Run the map
+
+    uv run python -m embercast.live
+    uv run python -m http.server 8000 --bind 127.0.0.1 --directory web
+
+Then open http://localhost:8000. The forecast uses observed weather from two days
+earlier, the setup that was tested. Forecast weather is still to come.
+
 ## Stage 1
 
     uv run python -m embercast.download     # get the data
