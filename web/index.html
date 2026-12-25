@@ -44,6 +44,10 @@
     <div id="chance"></div>
     <p id="meaning"></p>
     <p class="notice" id="dropped" hidden>Fire reports in this square fell by more than half in 2026. The forecast follows recent reports, but it may still be too high here.</p>
+    <h2>Why is it higher or lower?</h2>
+    <table><thead><tr><th>Input</th><th>Effect on the odds</th></tr></thead><tbody id="why"></tbody></table>
+    <p class="soft" style="margin-top:8px">The usual day is the model's own estimate from days in the same month in 2021 to 2024, so it can differ from the past average above. This shows how the model got its number, not what causes fires.</p>
+    <h2>Conditions</h2>
     <table><tbody id="conditions"></tbody></table>
     <p class="soft" id="conditions-note" style="margin-top:8px"></p>
   </section>
@@ -57,6 +61,8 @@
 <script>
 const CITIES = {"Anaheim":[33.84,-117.91],"Bakersfield":[35.37,-119.02],"Berkeley":[37.87,-122.27],"Bishop":[37.36,-118.40],"Chico":[39.73,-121.84],"El Centro":[32.79,-115.56],"Eureka":[40.80,-124.16],"Fresno":[36.74,-119.79],"Long Beach":[33.77,-118.19],"Los Angeles":[34.05,-118.24],"Mammoth Lakes":[37.65,-118.97],"Merced":[37.30,-120.48],"Modesto":[37.64,-120.99],"Monterey":[36.60,-121.89],"Napa":[38.30,-122.29],"Oakland":[37.80,-122.27],"Palm Springs":[33.83,-116.55],"Paradise":[39.76,-121.62],"Placerville":[38.73,-120.80],"Redding":[40.59,-122.39],"Riverside":[33.95,-117.40],"Sacramento":[38.58,-121.49],"San Bernardino":[34.11,-117.29],"San Diego":[32.72,-117.16],"San Francisco":[37.77,-122.42],"San Jose":[37.34,-121.89],"San Luis Obispo":[35.28,-120.66],"Santa Barbara":[34.42,-119.70],"Santa Cruz":[36.97,-122.03],"Santa Rosa":[38.44,-122.71],"South Lake Tahoe":[38.94,-119.98],"Stockton":[37.96,-121.29],"Susanville":[40.42,-120.65],"Truckee":[39.33,-120.18],"Ukiah":[39.15,-123.21],"Ventura":[34.27,-119.23],"Visalia":[36.33,-119.29],"Yreka":[41.74,-122.63]};
 const STEPS = [[0.01,"#fdebdc","under 1%"],[0.03,"#fbcfa9","1 to 3%"],[0.06,"#f5a76b","3 to 6%"],[0.12,"#e07a35","6 to 12%"],[0.25,"#b3521a","12 to 25%"],[Infinity,"#75300d","over 25%"]];
+const REASONS = {recent_fires: "Recent fire reports", rain_dryness: "Rain and fuel dryness", heat_humidity: "Heat and humidity", wind: "Wind"};
+const effect = m => m > 0.95 && m < 1.05 ? "little change" : m >= 1 ? `raises, ×${m.toFixed(2)}` : `lowers, ×${m.toFixed(2)}`;
 const $ = id => document.getElementById(id);
 const colour = p => STEPS.find(s => p < s[0])[1];
 const percent = p => p < 0.001 ? "under 0.1%" : (100 * p).toFixed(p < 0.1 ? 1 : 0) + "%";
@@ -80,11 +86,12 @@ fetch("forecast.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Err
     c.square.setStyle({weight: 3, color: "#191919"}).bringToFront();
     $("answer").hidden = false;
     $("chance").textContent = percent(c.p);
-    $("meaning").textContent = `Chance of at least one reported wildfire in this square (about 17 by 14 miles, ${near(c)}). Usual for this month here: ${percent(c.usual)}.`;
+    $("meaning").textContent = `Chance of at least one reported wildfire in this square (about 17 by 14 miles, ${near(c)}). Past average for this month here: ${percent(c.usual)}.`;
     $("dropped").hidden = !c.reports_dropped;
     const d = c.dryness_vs_normal, dry = d > 1 ? "drier than normal" : d < -1 ? "wetter than normal" : "about normal";
     $("conditions").replaceChildren(row("High temperature", Math.round(c.max_temp_f) + "°F"), row("Lowest humidity", Math.round(c.min_humidity) + "%"), row("Days since 0.1 inch of rain", c.days_since_rain >= 120 ? "120 or more" : Math.round(c.days_since_rain)), row("Fuel dryness for the month", dry));
-    $("conditions-note").textContent = `Conditions on ${longDate(f.weather_day)}. The model uses these, but they are not a full explanation of the number.`;
+    $("why").replaceChildren(row("Usual day, by the model", percent(c.typical)), ...Object.entries(c.why).sort((a, b) => Math.abs(Math.log(b[1])) - Math.abs(Math.log(a[1]))).map(([g, m]) => row(REASONS[g], effect(m))), row("This forecast", percent(c.p)));
+    $("conditions-note").textContent = `Observed on ${longDate(f.weather_day)}.`;
   };
   for (const c of f.cells) {
     c.square = L.rectangle([[c.lat - half, c.lon - half], [c.lat + half, c.lon + half]], {weight: 0.5, color: "#fff", fillColor: colour(c.p), fillOpacity: 0.75}).addTo(map);
