@@ -43,3 +43,34 @@ arrived by the morning of the forecast?
 - A result that fails is reported as failed.
 - Anything thought of after seeing results is labelled exploratory.
 - If 2025 is ever scored a second time, the write-up says so and why.
+
+# Stage 3: calibration
+
+Written on 2026-12-23, after seeing the 2024 reliability tables from the
+Stage 2 dry run (all fires were close to calibrated, and 10+ acre fires were
+under-predicted by about 2.3 times) and before fitting any calibrator.
+
+## Setup
+
+- Method: Platt scaling. Fit P(fire) = sigmoid(a + b * logit(p)) on a year the
+  model was not trained on. It preserves the ranking, so it changes Brier and
+  log loss but not PR-AUC, ROC-AUC or capture.
+- Models: boosting and logistic on place + weather, as frozen in Stage 2.
+- Development: model fit 2021-2023, calibrator fit 2024, scored on 2025. 2025
+  was scored once in Stage 2, so it is now openly development data.
+- Test: model fit 2021-2024, calibrator fit 2025, scored on 2026 **once**.
+  Only Jan 1 to Nov 30 2026 is scored, so that late reports can arrive. The
+  write-up must say 2026 records were still being completed.
+
+## Claims and what would sink them
+
+1. **Calibration fixes large fires.** On 10+ acre fires, calibrated beats
+   uncalibrated on Brier and log loss. Fails if either paired interval includes 0.
+2. **It does no harm on all fires.** Fails if calibrated is worse with an interval
+   that excludes 0.
+3. **The miss is a base-rate shift, not a shape problem.** The fitted slope b is
+   within 0.8-1.25 for large fires, so the fix is mostly the intercept a.
+   Exploratory: it describes the fix rather than testing a prediction.
+
+Reliability is reported by season: fire season (Jun-Oct) and the rest.
+Isotonic calibration and per-season calibrators are exploratory.
