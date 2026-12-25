@@ -3,7 +3,7 @@
 Daily wildfire ignition risk for California: enter a place, see today's risk,
 why the model thinks so, and how reliable it has been in past seasons.
 
-**Status:** Stage 3. Models are trained and scored on 2025 (`docs/VALIDATION_2024.md`).
+**Status:** Stage 4. The map runs locally and explains each forecast. Models are trained and scored on 2025 (`docs/VALIDATION_2024.md`).
 Calibration helped for all fires but failed for 10+ acre fires in its 2026 test
 (`docs/STAGE3_TEST_2026.md`).
 
@@ -22,11 +22,13 @@ Calibration helped for all fires but failed for 10+ acre fires in its 2026 test
 
 ## Run the map
 
-    uv run python -m embercast.live
+    uv run python -m embercast.daily
     uv run python -m http.server 8000 --bind 127.0.0.1 --directory web
 
-Then open http://localhost:8000. The forecast uses observed weather from two days
-earlier, the setup that was tested. Forecast weather is still to come.
+Then open http://localhost:8000. The forecast uses weather and fire reports from two
+days earlier. `embercast.daily` updates the map, scores saved forecasts that are at
+least 14 days old, and saves the day's weather forecast. The map won't use forecast
+weather until there are enough saved days to test it.
 
 ## Stage 1
 
