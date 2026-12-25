@@ -89,3 +89,23 @@ not in the Stage 2 comparison, so nothing here changes which model is primary.
   averaged. No other setting is tuned.
 - Scored on 2024 and 2025, both development years by now. Compared with boosting
   and with each other by paired Brier and log-loss gains.
+
+# Stage 4: following reporting changes (exploratory)
+
+Written on 2026-12-24, after seeing that fire days around Riverside fell from
+1,875 (January-November 2022) to 473 (2026), and before running any fix.
+
+- **2026 is scored a second time here**, because the problem was found in 2026.
+  It is development data from now on. A clean test needs 2027.
+- Fix A, "level": multiply each cell's odds by
+  (fires reported + k) / (fires expected + k) over the last N days, using only
+  days up to the forecast day minus the live lag. N (60, 120, 365) and k (1, 3, 10)
+  are chosen by 2024 log loss and then fixed.
+- Fix B, "recent fires": the boosting model with the ACTIVITY inputs, already the
+  secondary model in Stage 2. Fix A+B applies both.
+- All are compared with the shipped model (calibrated boosting) on 2025 and on
+  January-November 2026, for all fires.
+- Rule: a fix must beat the shipped model on Brier and log loss, with intervals
+  above 0, in both years. If several do, take the best average log skill.
+- Old records are more complete than live ones: a fire can be reported late. So
+  these gains are an upper bound on what a live system would get.
