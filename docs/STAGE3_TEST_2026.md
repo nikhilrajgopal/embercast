@@ -1,6 +1,6 @@
 # Stage 3 test on 2026, scored once
 
-Run on 2026-12-24 after commit db26d3e froze the choices. Model fit on 2021-2024,
+Run on 2026-12-24 after commit 0c40c14 froze the choices. Model fit on 2021-2024,
 calibrator fit on 2025, scored on January-November 2026. 2026 records were still
 being completed. Raw output: `results/calibration_test_2026.json`.
 

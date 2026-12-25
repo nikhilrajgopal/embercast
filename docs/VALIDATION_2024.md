@@ -106,7 +106,7 @@ bottleneck in both.
 
 ## 2025 test, scored once (`results/test_2025.json`)
 
-Fit on 2021-2024, after commit f73ff36 froze every choice.
+Fit on 2021-2024, after commit cbe6c4e froze every choice.
 
 | Claim | Boosting (primary) | Logistic |
 |---|---|---|
