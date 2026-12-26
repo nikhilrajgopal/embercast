@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import joblib
 import numpy as np
 import pandas as pd
+import requests
 import xarray as xr
 from scipy.special import expit, logit
 
@@ -54,8 +55,10 @@ def fit_model() -> dict:
     return fitted
 
 
-def refresh(today: date) -> None:
-    """Fetch this year's fires, and weather for every year since the calibration year, unless its live file is already complete."""
+def refresh(today: date) -> int:
+    """Return the last year that has weather.
+
+    Fetch this year's fires, and weather for every year since the calibration year, unless its live file is already complete."""
     for year in {today.year, (today - timedelta(days=90)).year}:  # recent records still change
         fetch_fires(date(year, 1, 1), date(year + 1, 1, 1)).to_parquet(LIVE / f"fires_{year}.parquet")
     for year in range(CALIBRATION_YEAR + 1, today.year + 1):
@@ -64,7 +67,15 @@ def refresh(today: date) -> None:
             with xr.open_dataset(path) as saved:
                 if pd.Timestamp(saved.day.values[-1]).date() >= min(date(year, 12, 31), today - timedelta(days=1)):
                     continue
-        fetch_all_weather(date(year, 1, 1), min(date(year, 12, 31), today)).to_netcdf(path, engine="netcdf4")
+        try:
+            weather = fetch_all_weather(date(year, 1, 1), min(date(year, 12, 31), today))
+        except requests.HTTPError as error:
+            # Weather is two days late, so a new year has none on January 1.
+            if year == today.year and "does not intersect actual time range" in error.response.text:
+                return year - 1
+            raise
+        weather.to_netcdf(path, engine="netcdf4")
+    return today.year
 
 
 def extend(world, extra: int):
@@ -121,8 +132,7 @@ def reports_dropped(world) -> np.ndarray:
 def main() -> None:
     LIVE.mkdir(parents=True, exist_ok=True)
     now = datetime.now(ZoneInfo("America/Los_Angeles"))
-    refresh(now.date())
-    world = load_world(now.year, newer=LIVE)
+    world = load_world(refresh(now.date()), newer=LIVE)
     fitted = fit_model()
     everything = all_inputs(world)
     x = latest(everything)
