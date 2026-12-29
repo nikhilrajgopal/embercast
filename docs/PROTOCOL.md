@@ -109,3 +109,17 @@ Written on 2026-12-24, after seeing that fire days around Riverside fell from
   above 0, in both years. If several do, take the best average log skill.
 - Old records are more complete than live ones: a fire can be reported late. So
   these gains are an upper bound on what a live system would get.
+
+## Reliability by season for the live method (exploratory)
+
+Written on 2026-12-28, before computing it. Stage 3 asked for reliability by
+season; this does it for the forecast the map now uses (recent fires + level).
+
+- Same setup as `experiments/reporting.py`: 2025, and January-November 2026.
+  Fire season is June-October. Months are shown too.
+- Reported: reported fires / expected fires with a 7-day-block interval, a
+  ten-bin reliability table, and Brier skill over climatology.
+- A season is "off" in a year if its interval excludes 1. A steady seasonal bias
+  needs the same direction in both years. Only that would justify a seasonal fix,
+  and any fix would need new data to test.
+- No setting changes because of this. 2025 and 2026 are both development data.
