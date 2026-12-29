@@ -157,10 +157,13 @@ def main() -> None:
         | {"reports_dropped": bool(low), "typical": round(float(typical[i]), 5), "why": {g: round(float(m[i]), 3) for g, m in why.items()}}
         for i, (row, low) in enumerate(zip(rows, reports_dropped(world)))
     ]
+    seasons = json.loads((ROOT / "results" / "seasons.json").read_text())["2026"]
     out = {
         "forecast_day": str(day.date()), "weather_day": str(observed.date()), "made_at": now.isoformat(timespec="minutes"),
         "cell_size": 0.25,
-        "track_record": {"actual_over_forecast": past["actual_over_forecast"], "bins": past["reliability"]},
+        "track_record": {
+            "actual_over_forecast": past["actual_over_forecast"], "bins": past["reliability"],
+            "by_season": {s: seasons[s]["actual_over_forecast"] for s in ("fire_season", "rest_of_year")}},
         "cells": squares,
     }
     text = json.dumps(out, allow_nan=False)

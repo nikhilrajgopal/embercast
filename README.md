@@ -5,7 +5,7 @@ why the model thinks so, and how reliable it has been in past seasons.
 
 **Status:** Stage 4. The map runs locally and explains each forecast. Models are trained and scored on 2025 (`docs/VALIDATION_2024.md`).
 Calibration helped for all fires but failed for 10+ acre fires in its 2026 test
-(`docs/STAGE3_TEST_2026.md`).
+(`docs/STAGE3_TEST_2026.md`). Forecasts show no steady bias by season (`docs/SEASONS.md`).
 
 > Embercast is a student project, not a safety tool. For evacuation orders and
 > warnings, follow local officials, [CAL FIRE](https://www.fire.ca.gov) and the
@@ -15,7 +15,7 @@ Calibration helped for all fires but failed for 10+ acre fires in its 2026 test
 
 - [x] 1. Data, labels and a climatology baseline
 - [x] 2. Weather features, logistic regression, random forest, gradient boosting
-- [ ] 3. Calibration, reliability by season, explanations
+- [x] 3. Calibration, reliability by season, explanations
 - [ ] 4. Web map with a daily update from forecast weather (**first usable release**)
 - [ ] 5. Next-day fire spread from satellite maps (U-Net and others)
 - [ ] 6. Crew placement in a simulator: hand-written rules, then RL
