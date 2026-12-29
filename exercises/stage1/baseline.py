@@ -15,12 +15,24 @@ def fit_climatology(labels: pd.DataFrame, strength: float = 30.0) -> pd.Series:
     where rate = P(fire | month) over all cells. This is the posterior mean
     under a Beta(strength * rate, strength * (1 - rate)) prior.
     """
-    raise NotImplementedError("TODO 3: fit_climatology")
+    # 1. Label each row with its month
+    labels = labels.assign(month=labels["day"].dt.month)
 
+    # 2. The statewide fire rate for each month
+    month_rate = labels.groupby("month")["fire"].mean()
+
+    # 3. Fires and days for each cell in each month
+    counts = labels.groupby(["cell", "month"])["fire"].agg(["sum", "count"])
+
+    # 4. Pull each cell toward its month's rate
+    prior = counts.index.get_level_values("month").map(month_rate).to_numpy()
+    return (counts["sum"] + strength * prior) / (counts["count"] + strength)
 
 def brier_skill(y: np.ndarray, p: np.ndarray, reference: np.ndarray) -> float:
     """Return 1 - Brier(p) / Brier(reference), where Brier = mean((p - y)^2).
 
     1 is perfect, 0 is no better than the reference, below 0 is worse.
     """
-    raise NotImplementedError("TODO 4: brier_skill")
+    model_brier = np.mean((p - y) ** 2)
+    reference_brier = np.mean((reference - y) ** 2)
+    return 1 - model_brier / reference_brier
