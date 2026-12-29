@@ -8,6 +8,7 @@ The source is CFSv2, adjusted to match gridMET: 48 members, 28 days ahead.
 It has no minimum humidity, so specific humidity is saved instead.
 """
 
+import time
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -16,7 +17,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from embercast.config import DATA
+from embercast.config import DATA, FIRST_YEAR
 
 URL = (
     "https://thredds.northwestknowledge.net/thredds/dodsC/NWCSC_INTEGRATED_SCENARIOS_ALL_CLIMATE/"
@@ -27,6 +28,7 @@ VARIABLES = {
     "max_temp": "tmmx", "rain": "pr", "specific_humidity": "sph",
 }
 DAYS = 5
+TRIES = 3
 FOLDER = DATA / "live" / "weather_forecasts"
 
 
@@ -51,9 +53,27 @@ def on_our_grid(source: xr.Dataset, variable: str, lats, lons) -> xr.DataArray:
     return part.transpose("day", "member", "lat", "lon").astype("float32")
 
 
-def fetch(name: str, lats, lons) -> xr.DataArray:
-    with xr.open_dataset(URL.format(VARIABLES[name]), decode_times=False) as source:
-        return on_our_grid(source, VARIABLES[name], lats, lons).rename(name)
+def check(part: xr.DataArray, land: np.ndarray) -> None:
+    """Refuse a broken download. When one is cut off, the reader can fill it with zeros and say nothing."""
+    values = part.values
+    if not (np.isfinite(values) == land).all():
+        raise ValueError(f"{part.name}: values are missing on land or present at sea")
+    # Rain, fuel dryness and vapor deficit can really be zero. The others never are.
+    if part.name not in ("rain", "energy_release", "vapor_deficit") and (values == 0).any():
+        raise ValueError(f"{part.name}: zeros where there should be none")
+
+
+def fetch(name: str, lats, lons, land) -> xr.DataArray:
+    for attempt in range(TRIES):
+        try:
+            with xr.open_dataset(URL.format(VARIABLES[name]), decode_times=False, cache=False) as source:
+                part = on_our_grid(source, VARIABLES[name], lats, lons).rename(name)
+            check(part, land)
+            return part
+        except Exception:
+            if attempt == TRIES - 1:
+                raise
+            time.sleep(20)
 
 
 def main() -> None:
@@ -64,9 +84,11 @@ def main() -> None:
         return
     cells = pd.read_parquet(DATA / "cells.parquet")
     lats, lons = cells.lat.unique(), cells.lon.unique()
+    with xr.open_dataset(DATA / f"weather_{FIRST_YEAR}.nc") as observed:
+        land = np.isfinite(observed["max_temp"].isel(day=0).values)
     # Separate processes because netCDF4 isn't thread-safe; three, to go easy on a free server.
     with ProcessPoolExecutor(max_workers=3) as pool:
-        parts = list(pool.map(fetch, VARIABLES, [lats] * len(VARIABLES), [lons] * len(VARIABLES)))
+        parts = list(pool.map(fetch, VARIABLES, [lats] * len(VARIABLES), [lons] * len(VARIABLES), [land] * len(VARIABLES)))
     # Variables can start on different days, so keep every day and leave gaps empty.
     saved = xr.merge(parts, join="outer", compat="no_conflicts")
     saved.attrs["made_at"] = now.isoformat(timespec="minutes")

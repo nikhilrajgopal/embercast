@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 import xarray as xr
 
-from embercast.weather_forecast import on_our_grid
+from embercast.weather_forecast import check, on_our_grid
 
 
 def source(first_day="2026-12-25", offset=0.0):
@@ -31,3 +31,28 @@ def test_days_and_squares():
 def test_a_shifted_grid_is_refused():
     with pytest.raises(ValueError):
         on_our_grid(source(offset=0.04), "erc", OUR_LATS, OUR_LONS)
+
+
+LAND = np.array([[True, False], [True, True]])
+
+
+def download(name="wind_speed"):
+    values = np.where(LAND, 3.0, np.nan)
+    return xr.DataArray(np.broadcast_to(values, (2, 2, 2, 2)).copy(), dims=("day", "member", "lat", "lon"), name=name)
+
+
+def test_a_good_download_passes():
+    check(download(), LAND)
+
+
+@pytest.mark.parametrize("name", ["wind_speed", "rain"])
+def test_a_download_filled_with_zeros_is_refused(name):
+    with pytest.raises(ValueError):
+        check(download(name) * 0 if name == "wind_speed" else xr.zeros_like(download(name)), LAND)
+
+
+def test_a_missing_value_on_land_is_refused():
+    part = download()
+    part[0, 0, 0, 0] = np.nan
+    with pytest.raises(ValueError):
+        check(part, LAND)
